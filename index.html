@@ -144,7 +144,11 @@ table.samples{border-collapse:separate;border-spacing:0;width:100%;font-size:14p
   .samples .rn::after{content:""}
   .samples td.num .pg{display:inline-block;margin-left:8px;font-size:11px}
   .samples td.c-full,.samples td.an-head,.samples td.an-none{grid-column:1/-1}
-  .samples input[type=text],.samples input[type=date],.samples input[type=time],.samples select{font-size:16px;padding:9px 10px;width:100%;min-width:0;min-height:42px}
+  .samples input[type=text],.samples input[type=date],.samples input[type=time],.samples select{font-size:16px;padding:7px 9px;width:100%;min-width:0;min-height:40px}
+  /* phones draw date/time boxes wider than the space they're given (iPhone especially); keep them inside their half of the card */
+  .samples input[type=date],.samples input[type=time]{-webkit-appearance:none;appearance:none;display:block;max-width:100%;height:40px;line-height:normal;text-align:left;background:#fff}
+  .samples input[type=date]::-webkit-date-and-time-value,.samples input[type=time]::-webkit-date-and-time-value{text-align:left;margin:0}
+  .samples input[type=date]::-webkit-calendar-picker-indicator,.samples input[type=time]::-webkit-calendar-picker-indicator{margin-left:2px;padding:0}
   .samples .c-name,.samples .c-date,.samples .c-time,.samples .c-matrix,.samples .c-type,.samples .c-sm{min-width:0;width:100%}
   .samples td.na-cell{display:none}
   .samples .m-only{display:inline}
@@ -156,6 +160,18 @@ table.samples{border-collapse:separate;border-spacing:0;width:100%;font-size:14p
   .samples td.act,.samples tr.water td.act{position:absolute;top:8px;right:8px;padding:0;background:transparent;box-shadow:none;display:flex;gap:4px}
   .samples td.act button{padding:6px 10px;font-size:14px;color:var(--accent-2);border:1px solid #c9dbee;background:#fff}
   .under button{flex:1 1 100%}
+  /* give the cards more room: less padding around them on phones */
+  .wrap{padding-left:12px;padding-right:12px}
+  section.card{padding:16px 14px}
+  .samples tr{padding:12px 12px 14px}
+}
+/* touch screens: tapping the box opens the date/time picker, so the little icons only take up room */
+@media (max-width:860px) and (pointer:coarse){
+  .samples input[type=date]::-webkit-calendar-picker-indicator,.samples input[type=time]::-webkit-calendar-picker-indicator{display:none}
+}
+/* very narrow phones: date and time each get their own row */
+@media (max-width:359px){
+  .samples td.c-dt{grid-column:1/-1}
 }
 .under{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
 .legend{margin-top:12px;font-size:12.5px;color:var(--muted);line-height:1.6}
@@ -274,11 +290,11 @@ table.samples{border-collapse:separate;border-spacing:0;width:100%;font-size:14p
         <label class="lbl req" for="f-city">City / Town</label>
         <input type="text" id="f-city" data-bind="city" autocomplete="address-level2">
       </div>
-      <div class="f s2">
+      <div class="f s3">
         <label class="lbl req" for="f-state">State</label>
-        <input type="text" id="f-state" data-bind="state" maxlength="2" autocomplete="address-level1" style="text-transform:uppercase">
+        <select id="f-state" data-bind="state" autocomplete="address-level1"></select>
       </div>
-      <div class="f s4">
+      <div class="f s3">
         <label class="lbl" for="f-zip">ZIP code</label>
         <input type="text" id="f-zip" data-bind="zip" inputmode="numeric" maxlength="10" autocomplete="postal-code">
       </div>
@@ -766,6 +782,27 @@ window.COC_GEOMETRY = {"pageSize":[792,612],"fields":{"pg":[692.4,582.72,718.2,5
     ['PW', 'Potable water'], ['SD', 'Solder'], ['SW', 'Swab'], ['W', 'Wipe'], ['PC', 'Paint chips']];
   const TYPES = [['G', 'Grab'], ['C', 'Composite']];
   const OLD_MATRIX = { DW: 'PW', WW: 'NPW' };     // codes from the previous chain
+  const STATES = [['AL', 'Alabama'], ['AK', 'Alaska'], ['AZ', 'Arizona'], ['AR', 'Arkansas'], ['CA', 'California'],
+    ['CO', 'Colorado'], ['CT', 'Connecticut'], ['DE', 'Delaware'], ['DC', 'District of Columbia'], ['FL', 'Florida'],
+    ['GA', 'Georgia'], ['HI', 'Hawaii'], ['ID', 'Idaho'], ['IL', 'Illinois'], ['IN', 'Indiana'], ['IA', 'Iowa'],
+    ['KS', 'Kansas'], ['KY', 'Kentucky'], ['LA', 'Louisiana'], ['ME', 'Maine'], ['MD', 'Maryland'],
+    ['MA', 'Massachusetts'], ['MI', 'Michigan'], ['MN', 'Minnesota'], ['MS', 'Mississippi'], ['MO', 'Missouri'],
+    ['MT', 'Montana'], ['NE', 'Nebraska'], ['NV', 'Nevada'], ['NH', 'New Hampshire'], ['NJ', 'New Jersey'],
+    ['NM', 'New Mexico'], ['NY', 'New York'], ['NC', 'North Carolina'], ['ND', 'North Dakota'], ['OH', 'Ohio'],
+    ['OK', 'Oklahoma'], ['OR', 'Oregon'], ['PA', 'Pennsylvania'], ['PR', 'Puerto Rico'], ['RI', 'Rhode Island'],
+    ['SC', 'South Carolina'], ['SD', 'South Dakota'], ['TN', 'Tennessee'], ['TX', 'Texas'], ['UT', 'Utah'],
+    ['VT', 'Vermont'], ['VA', 'Virginia'], ['WA', 'Washington'], ['WV', 'West Virginia'], ['WI', 'Wisconsin'],
+    ['WY', 'Wyoming']];
+  function stateCode(v) {          // "ny", "New York" or "NY" -> "NY"
+    v = String(v || '').trim();
+    const hit = STATES.find(([c, n]) => c === v.toUpperCase() || n.toLowerCase() === v.toLowerCase());
+    return hit ? hit[0] : v.toUpperCase();
+  }
+  function fillStates() {
+    const sel = $('#f-state');
+    sel.replaceChildren(h('option', { value: '', text: 'Pick one' }),
+      ...STATES.map(([c, n]) => h('option', { value: c, text: `${c} - ${n}` })));
+  }
   const WATER = window.ChainPdf.WATER_MATRICES;
   const DRAFT_KEY = 'lial-coc-draft-v1';
   const CUSTOM_KEY = 'lial-coc-custom-analyses-v1';
@@ -831,6 +868,7 @@ window.COC_GEOMETRY = {"pageSize":[792,612],"fields":{"pg":[692.4,582.72,718.2,5
     const s = defaultState();
     for (const k of STRING_KEYS) if (k in src) s[k] = str(src[k]);
     s.clientType = String(src.clientType || '').toLowerCase() === 'homeowner' ? 'homeowner' : 'business';
+    s.state = stateCode(s.state);
     s.invoiceSame = src.invoiceSame === undefined ? true : src.invoiceSame === true;   // on unless the saved form turned it off
     s.projectSameAsHome = s.clientType === 'homeowner' && src.projectSameAsHome === true;
     s.turnaround = str(src.turnaround).toLowerCase();
@@ -873,6 +911,9 @@ window.COC_GEOMETRY = {"pageSize":[792,612],"fields":{"pg":[692.4,582.72,718.2,5
 
   // ---------- simple bound fields ----------
   function fillFields() {
+    const st = $('#f-state');
+    if (state.state && !STATES.some(([c]) => c === state.state) && !$$('option', st).some(o => o.value === state.state))
+      st.append(h('option', { value: state.state, text: state.state }));
     $$('[data-bind]').forEach(el => {
       const v = state[el.dataset.bind];
       if (el.type === 'checkbox') el.checked = !!v;
@@ -899,7 +940,7 @@ window.COC_GEOMETRY = {"pageSize":[792,612],"fields":{"pg":[692.4,582.72,718.2,5
         changed();
       });
     });
-    $('#f-state').addEventListener('blur', e => { e.target.value = state.state = e.target.value.trim().toUpperCase(); changed(); });
+    fillStates();
     $('#f-phone').addEventListener('blur', e => {
       const d = e.target.value.replace(/\D/g, '');
       const ten = d.length === 11 && d[0] === '1' ? d.slice(1) : d;
@@ -1026,8 +1067,8 @@ window.COC_GEOMETRY = {"pageSize":[792,612],"fields":{"pg":[692.4,582.72,718.2,5
     const tr = h('tr', { 'data-i': String(i), class: water ? 'water' : '' },
       h('td', { class: 'num' }, h('span', { class: 'rn', text: String(i + 1) })),
       h('td', { class: 'c-full', 'data-label': 'Sample name' }, inp('name', { type: 'text', class: 'c-name', placeholder: 'Like MW-1 or Kitchen Sink', 'aria-label': lab('name / location') })),
-      h('td', { 'data-label': 'Date taken' }, inp('date', { type: 'date', class: 'c-date' })),
-      h('td', { 'data-label': 'Time taken' }, inp('time', { type: 'time', class: 'c-time' })),
+      h('td', { class: 'c-dt', 'data-label': 'Date taken' }, inp('date', { type: 'date', class: 'c-date' })),
+      h('td', { class: 'c-dt', 'data-label': 'Time taken' }, inp('time', { type: 'time', class: 'c-time' })),
       h('td', { 'data-label': 'Matrix' }, h('select', { 'data-k': 'matrix', class: 'c-matrix', 'aria-label': lab('matrix') }, options(MATRICES, s.matrix, 'Pick one'))),
       h('td', { 'data-label': 'Type' }, h('select', { 'data-k': 'type', class: 'c-type', 'aria-label': lab('type') }, options(TYPES, s.type, 'Pick one'))),
       h('td', { 'data-label': '# Bottles' }, inp('containers', { type: 'text', inputmode: 'numeric', class: 'c-sm', maxlength: '3', 'aria-label': lab('number of containers') })),

@@ -115,6 +115,7 @@ table.samples{border-collapse:separate;border-spacing:0;width:100%;font-size:14p
 .samples th.an{text-align:center;white-space:normal;min-width:72px;max-width:120px;line-height:1.2;font-weight:600}
 .samples th.an label{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
 .samples td.an{text-align:center}
+.samples td.an label{display:inline-flex;vertical-align:middle;cursor:pointer}
 .samples input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);cursor:pointer;margin:0}
 .samples .na{color:#a3abb7;font-size:12px;display:block;text-align:center}
 .samples tr.water td{background:#f4f9fd}
@@ -125,6 +126,37 @@ table.samples{border-collapse:separate;border-spacing:0;width:100%;font-size:14p
 .samples td.act,.samples th.act{position:sticky;right:0;z-index:1;background:#fff;box-shadow:-8px 0 8px -8px rgba(20,30,50,.25)}
 .samples th.act{background:#f7f9fb}
 .samples tr.water td.act{background:#f4f9fd}
+.samples .rn::after{content:"."}
+.m-only{display:none}
+/* ----- phones and narrow tablets: each sample is a card, no sideways scrolling ----- */
+@media (max-width:860px){
+  .table-wrap{overflow:visible;border:0;border-radius:0;margin-top:0}
+  table.samples,.samples tbody{display:block;width:100%}
+  .samples thead{display:none}
+  .samples tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 12px;position:relative;
+    border:1px solid var(--line);border-radius:10px;padding:12px 14px 14px;margin-bottom:12px;background:#fff}
+  .samples tr.water{background:#f4f9fd}
+  .samples tr.pb{border-top:3px dashed #9fb3c8}
+  .samples td,.samples tr.pb td,.samples tr.water td{display:block;padding:0;border:0;background:transparent;min-width:0}
+  .samples td[data-label]::before{content:attr(data-label);display:block;font-size:12.5px;font-weight:600;color:#333b48;margin-bottom:4px}
+  .samples td.num{grid-column:1/-1;text-align:left;padding:4px 150px 0 0;font-size:16px;font-weight:700;color:var(--ink)}
+  .samples .rn::before{content:"Sample "}
+  .samples .rn::after{content:""}
+  .samples td.num .pg{display:inline-block;margin-left:8px;font-size:11px}
+  .samples td.c-full,.samples td.an-head,.samples td.an-none{grid-column:1/-1}
+  .samples input[type=text],.samples input[type=date],.samples input[type=time],.samples select{font-size:16px;padding:9px 10px;width:100%;min-width:0;min-height:42px}
+  .samples .c-name,.samples .c-date,.samples .c-time,.samples .c-matrix,.samples .c-type,.samples .c-sm{min-width:0;width:100%}
+  .samples td.na-cell{display:none}
+  .samples .m-only{display:inline}
+  .samples td.an-head{display:block;font-size:12.5px;font-weight:600;color:#333b48;margin:2px 0 -6px}
+  .samples td.an{text-align:left}
+  .samples td.an label{display:flex;height:100%;box-sizing:border-box;align-items:center;gap:9px;padding:9px 10px;border:1px solid #cfd6df;border-radius:8px;background:#fff;cursor:pointer;min-height:44px;font-size:14px;line-height:1.25}
+  .samples td.an label:has(input:checked){border-color:#9cc3ea;background:var(--accent-soft)}
+  .samples input[type=checkbox]{width:20px;height:20px;flex:none}
+  .samples td.act,.samples tr.water td.act{position:absolute;top:8px;right:8px;padding:0;background:transparent;box-shadow:none;display:flex;gap:4px}
+  .samples td.act button{padding:6px 10px;font-size:14px;color:var(--accent-2);border:1px solid #c9dbee;background:#fff}
+  .under button{flex:1 1 100%}
+}
 .under{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
 .legend{margin-top:12px;font-size:12.5px;color:var(--muted);line-height:1.6}
 .legend b{color:#3a4352}
@@ -990,25 +1022,29 @@ window.COC_GEOMETRY = {"pageSize":[792,612],"fields":{"pg":[692.4,582.72,718.2,5
     const s = state.samples[i], water = isWater(s.matrix), waterCols = anyWater();
     const lab = (t) => `Sample ${i + 1} ${t}`;
     const inp = (k, attrs) => h('input', Object.assign({ 'data-k': k, value: s[k] ?? '', 'aria-label': lab(k) }, attrs));
+    // data-label is only shown on phones, where each sample becomes a card instead of a table row
     const tr = h('tr', { 'data-i': String(i), class: water ? 'water' : '' },
-      h('td', { class: 'num' }, `${i + 1}.`),
-      h('td', null, inp('name', { type: 'text', class: 'c-name', placeholder: 'Like MW-1 or Kitchen Sink', 'aria-label': lab('name / location') })),
-      h('td', null, inp('date', { type: 'date', class: 'c-date' })),
-      h('td', null, inp('time', { type: 'time', class: 'c-time' })),
-      h('td', null, h('select', { 'data-k': 'matrix', class: 'c-matrix', 'aria-label': lab('matrix') }, options(MATRICES, s.matrix, 'Pick one'))),
-      h('td', null, h('select', { 'data-k': 'type', class: 'c-type', 'aria-label': lab('type') }, options(TYPES, s.type, 'Pick one'))),
-      h('td', null, inp('containers', { type: 'text', inputmode: 'numeric', class: 'c-sm', maxlength: '3', 'aria-label': lab('number of containers') })),
-      !waterCols ? null : h('td', null, water ? inp('ph', { type: 'text', inputmode: 'decimal', class: 'c-sm', maxlength: '5', placeholder: 'pH', 'aria-label': lab('pH') })
+      h('td', { class: 'num' }, h('span', { class: 'rn', text: String(i + 1) })),
+      h('td', { class: 'c-full', 'data-label': 'Sample name' }, inp('name', { type: 'text', class: 'c-name', placeholder: 'Like MW-1 or Kitchen Sink', 'aria-label': lab('name / location') })),
+      h('td', { 'data-label': 'Date taken' }, inp('date', { type: 'date', class: 'c-date' })),
+      h('td', { 'data-label': 'Time taken' }, inp('time', { type: 'time', class: 'c-time' })),
+      h('td', { 'data-label': 'Matrix' }, h('select', { 'data-k': 'matrix', class: 'c-matrix', 'aria-label': lab('matrix') }, options(MATRICES, s.matrix, 'Pick one'))),
+      h('td', { 'data-label': 'Type' }, h('select', { 'data-k': 'type', class: 'c-type', 'aria-label': lab('type') }, options(TYPES, s.type, 'Pick one'))),
+      h('td', { 'data-label': '# Bottles' }, inp('containers', { type: 'text', inputmode: 'numeric', class: 'c-sm', maxlength: '3', 'aria-label': lab('number of containers') })),
+      !waterCols ? null : h('td', water ? { 'data-label': 'pH' } : { class: 'na-cell' }, water ? inp('ph', { type: 'text', inputmode: 'decimal', class: 'c-sm', maxlength: '5', placeholder: 'pH', 'aria-label': lab('pH') })
         : h('span', { class: 'na', title: 'Only for water samples (PW, NPW)', text: 'n/a' })),
-      !waterCols ? null : h('td', null, water ? inp('chlorine', { type: 'text', inputmode: 'decimal', class: 'c-sm', maxlength: '6', placeholder: 'mg/L', 'aria-label': lab('residual chlorine') })
+      !waterCols ? null : h('td', water ? { 'data-label': 'Chlorine (mg/L)' } : { class: 'na-cell' }, water ? inp('chlorine', { type: 'text', inputmode: 'decimal', class: 'c-sm', maxlength: '6', placeholder: 'mg/L', 'aria-label': lab('residual chlorine') })
         : h('span', { class: 'na', title: 'Only for water samples (PW, NPW)', text: 'n/a' })));
+    if (state.analyses.length) tr.append(h('td', { class: 'an-head m-only' }, 'Tests for this sample'));
     state.analyses.forEach((a, ai) => {
-      tr.append(h('td', { class: 'an' }, h('input', { type: 'checkbox', 'data-a': String(ai), checked: s.analyses.includes(a), 'aria-label': `${lab('')}: ${a}` })));
+      tr.append(h('td', { class: 'an' }, h('label', null,
+        h('input', { type: 'checkbox', 'data-a': String(ai), checked: s.analyses.includes(a), 'aria-label': `${lab('')}: ${a}` }),
+        h('span', { class: 'an-name m-only', text: a }))));
     });
-    if (!state.analyses.length) tr.append(h('td', { class: 'an' }, h('span', { class: 'na', text: 'add tests above' })));
+    if (!state.analyses.length) tr.append(h('td', { class: 'an an-none' }, h('span', { class: 'na', text: 'add tests above' })));
     tr.append(h('td', { class: 'act' },
-      h('button', { type: 'button', class: 'ghost', 'data-act': 'dup', title: 'Copy this row', 'aria-label': lab('copy') }, '⧉'),
-      h('button', { type: 'button', class: 'ghost', 'data-act': 'del', title: 'Delete this row', 'aria-label': lab('remove') }, '✕')));
+      h('button', { type: 'button', class: 'ghost', 'data-act': 'dup', title: 'Copy this row', 'aria-label': lab('copy') }, '⧉', h('span', { class: 'm-only', text: ' Copy' })),
+      h('button', { type: 'button', class: 'ghost', 'data-act': 'del', title: 'Delete this row', 'aria-label': lab('remove') }, '✕', h('span', { class: 'm-only', text: ' Delete' }))));
     return tr;
   }
   function renderSamples() {
@@ -1028,7 +1064,7 @@ window.COC_GEOMETRY = {"pageSize":[792,612],"fields":{"pg":[692.4,582.72,718.2,5
       const s = state.samples[+tr.dataset.i], pg = starts.get(s);
       tr.classList.toggle('pb', !!pg);
       const num = $('td.num', tr);
-      num.replaceChildren(`${+tr.dataset.i + 1}.`, ...(pg ? [h('span', { class: 'pg', text: `pg ${pg}` })] : []));
+      num.replaceChildren(h('span', { class: 'rn', text: String(+tr.dataset.i + 1) }), ...(pg ? [h('span', { class: 'pg', text: `pg ${pg}` })] : []));
     });
   }
   function bindSamples() {

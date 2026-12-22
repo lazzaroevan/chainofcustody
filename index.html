@@ -1170,7 +1170,7 @@ window.COC_GEOMETRY = {"pageSize":[792,612],"fields":{"pg":[692.4,582.72,718.2,5
   }
 
   // ---------- summary / status ----------
-  function changed() { saveDraftSoon(); updateSummary(); hideIssues(); }
+  function changed() { saveDraftSoon(); updateSummary(); hideIssues(); clearPrintout(); }
   function updateOverflowNote() {
     const { extra } = window.ChainPdf.analysisLayout(state);
     const el = $('#overflow-note');
@@ -1371,18 +1371,23 @@ window.COC_GEOMETRY = {"pageSize":[792,612],"fields":{"pg":[692.4,582.72,718.2,5
   }
   const toPngUrl = c => new Promise((res, rej) => c.toBlob(b => b ? res(URL.createObjectURL(b)) : rej(new Error('could not make the page image')), 'image/png'));
 
+  // The printout stays set up after the print window opens. Phones (and some browsers) report
+  // "printing finished" before they actually print, so clearing it then would print the web page
+  // instead. It is cleared the next time anything on the form changes.
+  let printUrls = [];
+  function clearPrintout() {
+    if (!printUrls.length && !document.body.classList.contains('printing')) return;
+    document.body.classList.remove('printing');
+    $('#print-area').replaceChildren();
+    printUrls.forEach(u => URL.revokeObjectURL(u)); printUrls = [];
+  }
   async function printPdf() {
     const canvases = await drawPages(await makePdf(), () => 300 / 72);   // 300 dpi
-    const urls = await Promise.all(canvases.map(toPngUrl));
+    clearPrintout();
+    printUrls = await Promise.all(canvases.map(toPngUrl));
     const area = $('#print-area');
-    area.replaceChildren(...urls.map((u, i) => h('div', { class: 'sheet' }, h('img', { src: u, alt: `Page ${i + 1}` }))));
+    area.replaceChildren(...printUrls.map((u, i) => h('div', { class: 'sheet' }, h('img', { src: u, alt: `Page ${i + 1}` }))));
     await Promise.all($$('img', area).map(img => img.decode().catch(() => {})));
-    const done = () => {
-      window.removeEventListener('afterprint', done);
-      document.body.classList.remove('printing');
-      area.replaceChildren(); urls.forEach(u => URL.revokeObjectURL(u));
-    };
-    window.addEventListener('afterprint', done);
     document.body.classList.add('printing');
     setStatus(withShortNote('Print window opened.'));
     window.print();

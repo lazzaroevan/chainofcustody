@@ -15,6 +15,9 @@
                 style="width:100%;height:1700px;border:0"></iframe>
   * To change the analyses offered in the picker, edit ANALYSIS_SUGGESTIONS
     in the "app" script below.
+  * Address search: while someone types in "Street address", the text is sent to the free
+    Photon address search (photon.komoot.io, OpenStreetMap data). Nothing else is sent anywhere.
+    To turn it off, set ADDRESS_SEARCH to '' in the "app" script.
   * The blank LIAL chain, pdf-lib (makes the PDF) and pdf.js (draws the preview
     and the printout) are embedded at
     the bottom of this file, so it also works offline.
@@ -73,6 +76,15 @@ button.confirm{background:#fffaeb;border-color:#d9a21b;color:#6b4e00}
 .pricing td:last-child{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
 .pricing tr.on td{color:var(--accent);font-weight:700}
 .pricing tr.on td:first-child::before{content:"▸ ";}
+.addr-wrap{position:relative}
+.addr-pop{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;background:#fff;border:1px solid #c3cad5;border-radius:8px;box-shadow:0 10px 28px rgba(20,30,50,.16);overflow:hidden}
+.addr-pop ul{list-style:none;margin:0;padding:4px 0;max-height:300px;overflow-y:auto}
+.addr-pop li{padding:8px 12px;cursor:pointer;line-height:1.3}
+.addr-pop li .a1{display:block;font-weight:600}
+.addr-pop li .a2{display:block;font-size:13px;color:var(--muted)}
+.addr-pop li[aria-selected="true"],.addr-pop li:hover{background:var(--accent-soft)}
+.addr-pop .addr-msg{color:var(--muted);font-size:13.5px;cursor:default}
+.addr-pop .addr-credit{margin:0;padding:5px 12px;font-size:11px;color:#8a93a1;border-top:1px solid #edf0f4}
 .pv{position:fixed;inset:0;z-index:50;background:rgba(15,23,35,.55);display:flex;align-items:center;justify-content:center;padding:24px}
 .pv-box{background:#fff;border-radius:10px;width:min(1200px,100%);height:min(920px,100%);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.35)}
 .pv-bar{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
@@ -80,16 +92,29 @@ button.confirm{background:#fffaeb;border-color:#d9a21b;color:#6b4e00}
 .pv-pages{flex:1;overflow:auto;background:#525659;padding:16px;display:flex;flex-direction:column;align-items:center;gap:16px}
 .pv-pages canvas{display:block;width:100%;max-width:1100px;height:auto;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.35)}
 .pv-msg{color:#fff;font-size:14px;margin:auto}
+.sp-box{background:#fff;border-radius:12px;padding:20px 22px;max-width:360px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.sp-box h3{margin:0 0 8px;font-size:17px}
+.sp-box p{margin:0 0 16px;font-size:15px;color:#333b48}
+.sp-row{display:flex;gap:10px}
+.sp-row button{flex:1;padding:11px 14px;font-size:16px}
 #print-area{display:none}
 @media print {
-  /* no page margin, so the browser doesn't add its own header/footer; each sheet keeps a 1/4" border instead */
-  @page { size: letter landscape; margin: 0; }
+  /* no page margin, so the browser doesn't add its own header/footer; each sheet keeps a 1/4" border instead.
+     No forced paper direction: the printout follows whatever the print window uses (see below). */
+  @page { margin: 0; }
   body.printing { margin: 0; }
   body.printing > *:not(#print-area) { display: none !important; }
   body.printing #print-area { display: block; }
-  #print-area .sheet { width: 10.95in; height: 8.45in; padding: 0.25in; box-sizing: border-box; display: flex; align-items: center; justify-content: center; break-after: page; overflow: hidden; }
+  #print-area .sheet { padding: 0.25in; box-sizing: border-box; break-inside: avoid; break-after: page; }
   #print-area .sheet:last-child { break-after: auto; }
-  #print-area img { max-width: 100%; max-height: 100%; }
+  /* sized to the room the printer actually leaves (some browsers add their own header/footer) */
+  #print-area img { display: block; margin: 0 auto; width: auto; height: auto; max-width: 100%; max-height: calc(100vh - 0.5in); }
+  #print-area img.port { display: none; }
+}
+@media print and (orientation: portrait) {
+  /* the browser chose portrait paper: print the chain turned sideways so it fills the sheet */
+  #print-area img.land { display: none; }
+  #print-area img.port { display: block; }
 }
 @media (max-width:600px){.pv{padding:0}.pv-box{border-radius:0}}
 .overflow-note{margin-top:10px;font-size:13px;color:#6b4e00;background:#fffaeb;border:1px solid #f1d58a;border-radius:7px;padding:6px 10px}
@@ -284,7 +309,15 @@ table.samples{border-collapse:separate;border-spacing:0;width:100%;font-size:14p
       <div class="subhead" id="addr-head">Business address</div>
       <div class="f s12">
         <label class="lbl req" for="f-street">Street address</label>
-        <input type="text" id="f-street" data-bind="street" autocomplete="street-address">
+        <div class="addr-wrap">
+          <input type="text" id="f-street" data-bind="street" autocomplete="street-address" role="combobox"
+                 aria-autocomplete="list" aria-expanded="false" aria-controls="addr-list" placeholder="Start typing your address to search">
+          <div class="addr-pop" id="addr-pop" hidden>
+            <ul id="addr-list" role="listbox" aria-label="Matching addresses"></ul>
+            <p class="addr-credit">Address search © OpenStreetMap contributors</p>
+          </div>
+        </div>
+        <p class="hint">Pick your address from the list to fill in the city, state and ZIP for you, or just type it in.</p>
       </div>
       <div class="f">
         <label class="lbl req" for="f-city">City / Town</label>
@@ -308,7 +341,7 @@ table.samples{border-collapse:separate;border-spacing:0;width:100%;font-size:14p
       <div class="f s12">
         <label class="lbl req" for="f-project">Project location</label>
         <input type="text" id="f-project" data-bind="projectLocation" placeholder="Where were the samples taken? Address or project name.">
-        <label class="inline-check" data-show="homeowner"><input type="checkbox" data-bind="projectSameAsHome"> Same as my home address</label>
+        <label class="inline-check"><input type="checkbox" data-bind="projectSameAsHome"> <span id="same-addr-label">Same as my home address</span></label>
       </div>
       <div class="f">
         <label class="lbl req" id="contact-label" for="f-contact">Contact name</label>
@@ -445,6 +478,16 @@ table.samples{border-collapse:separate;border-spacing:0;width:100%;font-size:14p
   </div>
 </div>
 <div id="print-area" aria-hidden="true"></div>
+<div class="pv" id="share-print" hidden role="dialog" aria-modal="true" aria-labelledby="sp-title">
+  <div class="sp-box">
+    <h3 id="sp-title">Your form is ready to print</h3>
+    <p>Tap <b>Print</b>, then choose <b>Print</b> from the menu that opens.</p>
+    <div class="sp-row">
+      <button type="button" class="primary" id="sp-go">Print</button>
+      <button type="button" id="sp-cancel">Cancel</button>
+    </div>
+  </div>
+</div>
 
 <script id="chain-pdf">
 /* LIAL Chain of Custody – PDF builder.
@@ -870,7 +913,7 @@ window.COC_GEOMETRY = {"pageSize":[792,612],"fields":{"pg":[692.4,582.72,718.2,5
     s.clientType = String(src.clientType || '').toLowerCase() === 'homeowner' ? 'homeowner' : 'business';
     s.state = stateCode(s.state);
     s.invoiceSame = src.invoiceSame === undefined ? true : src.invoiceSame === true;   // on unless the saved form turned it off
-    s.projectSameAsHome = s.clientType === 'homeowner' && src.projectSameAsHome === true;
+    s.projectSameAsHome = src.projectSameAsHome === true;
     s.turnaround = str(src.turnaround).toLowerCase();
     if (s.turnaround === 'stat') s.turnaround = 'asap';
     if (!window.ChainPdf.TURNAROUND.includes(s.turnaround)) s.turnaround = 'normal';
@@ -963,10 +1006,10 @@ window.COC_GEOMETRY = {"pageSize":[792,612],"fields":{"pg":[692.4,582.72,718.2,5
     if (contact.value !== state.contact) { contact.value = state.contact; contact.classList.remove('invalid'); }
     contact.placeholder = home ? 'Fills in from your name' : 'Who should we call about these samples?';
   }
-  // homeowners can use their home address (street + city) as the project location
+  // the project location can be the client's own address (street + city)
   function applyProjectSame() {
     const box = $('#f-project');
-    if (state.clientType !== 'homeowner') state.projectSameAsHome = false;
+    $('#same-addr-label').textContent = state.clientType === 'homeowner' ? 'Same as my home address' : 'Same as my business address';
     $('[data-bind="projectSameAsHome"]').checked = !!state.projectSameAsHome;
     if (state.projectSameAsHome) {
       state.projectLocation = [state.street, state.city].map(v => String(v || '').trim()).filter(Boolean).join(', ');
@@ -983,6 +1026,110 @@ window.COC_GEOMETRY = {"pageSize":[792,612],"fields":{"pg":[692.4,582.72,718.2,5
     inv.disabled = !!state.invoiceSame;
     if (state.invoiceSame) inv.value = state.reportsEmail;
     else inv.value = state.invoiceEmail;
+  }
+
+  // ---------- address lookup ----------
+  // As someone types a street address, ask Photon (a free address search built on OpenStreetMap,
+  // photon.komoot.io) for matches near Long Island. Picking one fills street, city, state and ZIP.
+  // Only the text typed in the Street address box is sent, and only while typing there.
+  const ADDRESS_SEARCH = 'https://photon.komoot.io/api/';
+  const SEARCH_NEAR = { lat: 40.79, lon: -73.13 };     // centre of Long Island, so local matches come first
+  const addr = { timer: null, ctrl: null, last: 0, items: [], active: -1, seq: 0 };
+  function addrPick(p) {                                 // Photon result -> our fields
+    const number = String(p.housenumber || '').trim();
+    const street = p.type === 'street' || !p.street ? (p.name || p.street || '') : p.street;
+    return {
+      street: [number, street].filter(Boolean).join(' '),
+      city: p.city || p.locality || p.district || p.county || '',
+      state: stateCode(p.state || ''),
+      zip: p.postcode || '',
+      hasNumber: !!number,
+    };
+  }
+  function addrShow(list, message) {
+    const ul = $('#addr-list'), pop = $('#addr-pop'), input = $('#f-street');
+    addr.items = list; addr.active = -1;
+    ul.replaceChildren(...list.map((a, i) => h('li', { role: 'option', id: `addr-opt-${i}`, 'aria-selected': 'false', 'data-i': String(i) },
+      h('span', { class: 'a1', text: a.street }),
+      h('span', { class: 'a2', text: [a.city, [a.state, a.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ') }))));
+    if (!list.length && message) ul.append(h('li', { class: 'addr-msg', text: message }));
+    const open = list.length > 0 || !!message;
+    pop.hidden = !open;
+    input.setAttribute('aria-expanded', String(open));
+    input.removeAttribute('aria-activedescendant');
+  }
+  function addrClose() { clearTimeout(addr.timer); if (addr.ctrl) addr.ctrl.abort(); addrShow([]); }
+  function addrHighlight(i) {
+    const lis = $$('#addr-list li[role="option"]');
+    if (!lis.length) return;
+    addr.active = (i + lis.length) % lis.length;
+    lis.forEach((li, k) => li.setAttribute('aria-selected', String(k === addr.active)));
+    lis[addr.active].scrollIntoView({ block: 'nearest' });
+    $('#f-street').setAttribute('aria-activedescendant', lis[addr.active].id);
+  }
+  function addrChoose(i) {
+    const a = addr.items[i]; if (!a) return;
+    Object.assign(state, { street: a.street, city: a.city || state.city, zip: a.zip || state.zip });
+    if (a.state) state.state = a.state;
+    fillFields(); addrClose(); changed();
+    const input = $('#f-street');
+    input.focus();
+    if (!a.hasNumber) {                    // a street without a house number: put the cursor at the start to add it
+      input.setSelectionRange(0, 0);
+      setStatus('Add your house or building number to the street address.');
+    }
+  }
+  async function addrSearch(q) {
+    const wait = Math.max(0, 1000 - (Date.now() - addr.last));   // at most one search a second (fair use)
+    if (wait) { addr.timer = setTimeout(() => addrSearch(q), wait); return; }
+    addr.last = Date.now();
+    if (addr.ctrl) addr.ctrl.abort();
+    addr.ctrl = new AbortController();
+    const seq = ++addr.seq;
+    const url = `${ADDRESS_SEARCH}?q=${encodeURIComponent(q)}&limit=10&lang=en&lat=${SEARCH_NEAR.lat}&lon=${SEARCH_NEAR.lon}`;
+    try {
+      const res = await fetch(url, { signal: addr.ctrl.signal });
+      if (!res.ok) throw new Error('search failed');
+      const data = await res.json();
+      if (seq !== addr.seq || document.activeElement !== $('#f-street')) return;   // a newer search is on its way
+      const seen = new Set(), list = [];
+      for (const f of (data && data.features) || []) {
+        const p = f && f.properties; if (!p || p.countrycode !== 'US') continue;
+        if (!['house', 'street'].includes(p.type) && !p.housenumber) continue;
+        const a = addrPick(p);
+        const key = `${a.street}|${a.city}|${a.zip}`.toLowerCase();
+        if (!a.street || seen.has(key)) continue;
+        seen.add(key); list.push(a);
+        if (list.length === 6) break;
+      }
+      addrShow(list, list.length ? '' : 'No matches. Just type your address in.');
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      addrShow([]);                        // offline or the search is down: typing still works
+    }
+  }
+  function bindAddressSearch() {
+    const input = $('#f-street');
+    input.addEventListener('input', () => {
+      clearTimeout(addr.timer);
+      const q = input.value.trim();
+      if (!ADDRESS_SEARCH || q.length < 5 || !/[a-z]/i.test(q)) { addrClose(); return; }
+      const extra = [state.city, state.state].filter(Boolean).join(' ');   // helps the search when the city is known
+      addr.timer = setTimeout(() => addrSearch(extra && !q.includes(',') ? `${q}, ${extra}` : q), 350);
+    });
+    input.addEventListener('keydown', e => {
+      if ($('#addr-pop').hidden) return;
+      if (e.key === 'ArrowDown') { e.preventDefault(); addrHighlight(addr.active + 1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); addrHighlight(addr.active - 1); }
+      else if (e.key === 'Enter' && addr.active >= 0) { e.preventDefault(); addrChoose(addr.active); }
+      else if (e.key === 'Escape') { e.preventDefault(); addrClose(); }
+    });
+    input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== input) addrClose(); }, 150));
+    // pointerdown + preventDefault keeps focus in the box, so the pick isn't lost to the blur
+    $('#addr-list').addEventListener('pointerdown', e => {
+      const li = e.target.closest('li[role="option"]'); if (!li) return;
+      e.preventDefault(); addrChoose(+li.dataset.i);
+    });
   }
 
   // ---------- analyses ----------
@@ -1381,12 +1528,43 @@ window.COC_GEOMETRY = {"pageSize":[792,612],"fields":{"pg":[692.4,582.72,718.2,5
     $('#print-area').replaceChildren();
     printUrls.forEach(u => URL.revokeObjectURL(u)); printUrls = [];
   }
+  // iPhone / iPad: Safari always stamps its own header and footer on printed web pages, which pushes
+  // the chain onto a second page. Their share menu prints the PDF itself instead, so use that.
+  const isIOS = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  function sharePrint(file) {
+    const dlg = $('#share-print');
+    const close = () => { dlg.hidden = true; document.body.style.overflow = ''; };
+    $('#sp-go').onclick = async () => {        // a fresh tap, which iOS requires before opening the menu
+      close();
+      try { await navigator.share({ files: [file], title: file.name }); setStatus('Choose Print in the menu to print your form.'); }
+      catch (e) { if (!(e && e.name === 'AbortError')) setStatus('The print menu could not be opened. Use Save PDF, then print the file.', true); }
+    };
+    $('#sp-cancel').onclick = () => { close(); setStatus('Not printed.'); };
+    dlg.hidden = false; document.body.style.overflow = 'hidden';
+    $('#sp-go').focus();
+    setStatus(withShortNote('Your form is ready to print.'));
+  }
+  function rotated(c) {                       // the same page turned a quarter turn, for portrait paper
+    const r = document.createElement('canvas');
+    r.width = c.height; r.height = c.width;
+    const ctx = r.getContext('2d');
+    ctx.translate(r.width, 0); ctx.rotate(Math.PI / 2); ctx.drawImage(c, 0, 0);
+    return r;
+  }
   async function printPdf() {
-    const canvases = await drawPages(await makePdf(), () => 300 / 72);   // 300 dpi
+    const bytes = await makePdf();
+    if (isIOS() && navigator.canShare) {
+      const file = new File([bytes], pdfName(), { type: 'application/pdf' });
+      if (navigator.canShare({ files: [file] })) { sharePrint(file); return; }
+    }
+    const canvases = await drawPages(bytes, () => 300 / 72);   // 300 dpi
     clearPrintout();
-    printUrls = await Promise.all(canvases.map(toPngUrl));
+    const land = await Promise.all(canvases.map(toPngUrl));
+    const port = await Promise.all(canvases.map(c => toPngUrl(rotated(c))));
+    printUrls = land.concat(port);
     const area = $('#print-area');
-    area.replaceChildren(...printUrls.map((u, i) => h('div', { class: 'sheet' }, h('img', { src: u, alt: `Page ${i + 1}` }))));
+    area.replaceChildren(...land.map((u, i) => h('div', { class: 'sheet' },
+      h('img', { class: 'land', src: u, alt: `Page ${i + 1}` }), h('img', { class: 'port', src: port[i], alt: `Page ${i + 1}` }))));
     await Promise.all($$('img', area).map(img => img.decode().catch(() => {})));
     document.body.classList.add('printing');
     setStatus(withShortNote('Print window opened.'));
@@ -1499,7 +1677,7 @@ window.COC_GEOMETRY = {"pageSize":[792,612],"fields":{"pg":[692.4,582.72,718.2,5
   // ---------- start ----------
   function init() {
     if (!window.PDFLib || !window.COC_TEMPLATE_B64) { setStatus('Something is wrong with this page. Try downloading it again.', true); }
-    bindFields(); bindSamples();
+    bindFields(); bindSamples(); bindAddressSearch();
     $('#btn-add-analysis').addEventListener('click', addAnalysis);
     $('#analysis-input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addAnalysis(); } });
     $('#chips').addEventListener('click', e => { const b = e.target.closest('[data-remove]'); if (b) removeAnalysis(+b.dataset.remove); });
@@ -1510,7 +1688,7 @@ window.COC_GEOMETRY = {"pageSize":[792,612],"fields":{"pg":[692.4,582.72,718.2,5
     $('#pv-print').addEventListener('click', () => run('print', true));
     $('#pv-save').addEventListener('click', () => run('download', true));
     $('#preview').addEventListener('click', e => { if (e.target.id === 'preview') closePreview(); });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') closePreview(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { closePreview(); if (!$('#share-print').hidden) $('#sp-cancel').click(); } });
     $('#btn-anyway').addEventListener('click', () => run(pendingAction || 'download', true));
     $('#btn-fix').addEventListener('click', () => { const a = $('#issues li a'); if (a) a.click(); });
     $('#btn-save-job').addEventListener('click', saveJob);
